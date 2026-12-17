@@ -44,7 +44,9 @@ defaults:
 
 jobs:
   live:
-    runs-on: ubuntu-latest
+    # On ubuntu-26.04 every watched round trip ends with exit 137 after the
+    # watcher's SIGINT; 24.04 is the image these checks last passed on.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false

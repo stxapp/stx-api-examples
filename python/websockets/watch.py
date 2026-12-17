@@ -86,8 +86,8 @@ DEFAULT_PING_TIMEOUT_MS = 10000
 
 # Every stamped line goes through `line()` so BOOK, ORDER and JOIN share one
 # column. The separator is a space of its own rather than padding, because a
-# label exactly LABEL_WIDTH wide would otherwise run into the text: USER_INFO,
-# reachable via --topic, is 9 characters.
+# label exactly LABEL_WIDTH wide would otherwise run into the text: POSITIONS
+# is 9 characters.
 LABEL_WIDTH = 9
 
 
@@ -422,7 +422,7 @@ def main():
                              f"(default {DEFAULT_PING_TIMEOUT_MS})")
     parser.add_argument("--topic", action="append", default=[], metavar="TOPIC",
                         help="extra topic to join, repeatable. <user_id> is "
-                             "substituted, e.g. --topic 'user_info:<user_id>'")
+                             "substituted, e.g. --topic 'rfq:<user_id>'")
     args = parser.parse_args()
 
     config = stx.load_profile(args.profile)

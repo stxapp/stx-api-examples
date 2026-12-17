@@ -138,12 +138,17 @@ jobs:
 
       # Crypto windows are listed on US demo only. `quote` places a buy and a
       # sell on the open BTC Up window and cancels both; their ids go to
-      # $PLACED for the last step.
+      # $PLACED for the last step. With no open window right now, the quote is
+      # skipped with a notice.
       - name: crypto.py windows and quote
         if: matrix.name == 'us-demo'
         run: |
-          "$PY" python/rest/crypto.py windows | tee crypto-windows.log
-          grep -q ' open ' crypto-windows.log || { echo "::error::crypto.py windows found no open window on ${{ matrix.name }}"; exit 1; }
+          "$PY" python/rest/crypto.py windows 2>&1 | tee crypto-windows.log || true
+          if ! grep -q ' open ' crypto-windows.log; then
+            grep -qE '^(No open or scheduled crypto markets|SYMBOL )' crypto-windows.log || { echo "::error::crypto.py windows failed on ${{ matrix.name }}"; exit 1; }
+            echo "::notice::no open crypto window on ${{ matrix.name }} right now; crypto.py quote is skipped"
+            exit 0
+          fi
           status=0
           "$PY" python/rest/crypto.py quote | tee crypto-quote.log || status=$?
           awk '$1 == "placed" { print $6 }' crypto-quote.log >> "$PLACED"
@@ -162,8 +167,12 @@ jobs:
           sdk/python/.venv/bin/python -m pip install --quiet -r sdk/python/requirements.txt
           (cd sdk/typescript && npm ci --silent)
           for run in "sdk/python/.venv/bin/python sdk/python/crypto.py" "npx --prefix sdk/typescript tsx sdk/typescript/crypto.ts"; do
-            $run windows | tee sdk-windows.log
-            grep -q ' open ' sdk-windows.log || { echo "::error::$run windows found no open window on ${{ matrix.name }}"; exit 1; }
+            $run windows 2>&1 | tee sdk-windows.log || true
+            if ! grep -q ' open ' sdk-windows.log; then
+              grep -qE '(No open or scheduled crypto markets|^SYMBOL )' sdk-windows.log || { echo "::error::$run windows failed on ${{ matrix.name }}"; exit 1; }
+              echo "::notice::no open crypto window on ${{ matrix.name }} right now; $run quote is skipped"
+              continue
+            fi
             status=0
             $run quote | tee sdk-quote.log || status=$?
             awk '$1 == "placed" { print $6 }' sdk-quote.log >> "$PLACED"

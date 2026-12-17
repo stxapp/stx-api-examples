@@ -8,7 +8,8 @@
 // This keeps the collection's signing script and requests, and adds what an
 // unattended run needs:
 //
-//   * a test on every request: HTTP 200 and a JSON body
+//   * a test on every request: HTTP 200 and a JSON body (or, for a program an
+//     exchange can switch off, its 404 while it is off)
 //   * `List markets` picks a market a 1 @ $0.01 buy will rest on
 //   * `Place an order` buys 1 @ $0.01 there, and saves the order id
 //   * the order is read, cancelled, and checked to be gone from the open list
@@ -56,6 +57,23 @@ const SKIP = {
 // Every request gets this.
 const BASE_TEST = `
 pm.test("HTTP 200", function () { pm.response.to.have.status(200); });
+pm.test("JSON body", function () { pm.response.to.be.json; });
+`;
+
+// Requests an exchange may switch off: the answer is 200, or 404 with the
+// error the exchange gives while that program is off.
+const SWITCHABLE = {
+  "Get loyalty status": "Loyalty program is not enabled",
+};
+
+const switchableTest = (offError) => `
+let body = {};
+try { body = pm.response.json() || {}; } catch (e) { /* not JSON: the JSON test below fails */ }
+const off = pm.response.code === 404 && body.error === ${JSON.stringify(offError)};
+if (off) console.log(${JSON.stringify(offError)} + " on this exchange; nothing more to check");
+pm.test("HTTP 200, or 404 while the program is off", function () {
+  pm.expect(off || pm.response.code === 200, "status " + pm.response.code).to.be.true;
+});
 pm.test("JSON body", function () { pm.response.to.be.json; });
 `;
 
@@ -151,7 +169,8 @@ const items = RUN.map((name) => {
   if (name === "Place an order") {
     item.request.body.raw = JSON.stringify(ORDER_BODY, null, 2);
   }
-  const script = BASE_TEST + (EXTRA_TESTS[`${name}#${occurrence}`] ?? "");
+  const base = name in SWITCHABLE ? switchableTest(SWITCHABLE[name]) : BASE_TEST;
+  const script = base + (EXTRA_TESTS[`${name}#${occurrence}`] ?? "");
   item.event = [{ listen: "test", script: { type: "text/javascript", exec: script.split("\n") } }];
   return item;
 });

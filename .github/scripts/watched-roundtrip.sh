@@ -20,7 +20,15 @@ else
   watch=(node javascript/websockets/watch.mjs); roundtrip=(node javascript/rest/quickstart.mjs roundtrip); joined='^joined orders:'
 fi
 # The watcher on the market roundtrip will pick, as GETTING_STARTED step 6 does.
-market=$("$PY" docs/pick-market.py)
+# A demo exchange can have no tradeable market for a while: skip, don't fail.
+market=$("$PY" docs/pick-market.py 2> "pick-$lang.err") || true
+if [ -z "$market" ]; then
+  if grep -q '^No tradeable market' "pick-$lang.err"; then
+    echo "::notice::no tradeable market on $name right now; the $lang round trip is skipped"
+    exit 0
+  fi
+  cat "pick-$lang.err"; echo "::error::could not pick a market on $name"; exit 1
+fi
 : > "watch-$lang.log"
 # The round trip runs in the background once the watcher has joined; the
 # watcher runs in the foreground so the SIGINT from timeout reaches it.

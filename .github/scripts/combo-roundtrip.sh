@@ -39,7 +39,7 @@ status=0
 for attempt in 1 2; do
   req="combo-requester-$lang-$attempt.log"
   status=0
-  "$PY" -u .github/scripts/combo-requester.py | tee "$req" || status=$?
+  "$PY" -u .github/scripts/combo-requester.py 2>&1 | tee "$req" || status=$?
   sleep 2
   buy=$(awk '/^Request:/ { print substr($2, 1, 8) }' "$req")
   if [ "$attempt" = 1 ] && [ "$status" = 0 ] && [ -n "$buy" ] && ! grep -q "^\[won\]      $buy " "$log"; then
@@ -52,6 +52,11 @@ kill -INT "$pid" 2>/dev/null || true
 wait "$pid" || true
 echo "--- maker"; cat "$log"
 
+# A demo exchange can lack two open markets from different events for a while: skip, don't fail.
+if grep -q '^Not enough open markets from different events' "$req"; then
+  echo "::notice::not enough open markets for a combo on $name right now; the $lang combo round trip is skipped"
+  exit 0
+fi
 sell=$(awk '/^Cash out:/ { print substr($3, 1, 8) }' "$req")
 [ -n "$buy" ] || { echo "::error::the requester opened no request on $name"; exit 1; }
 grep -q "^\[quoted\]   $buy " "$log" || { echo "::error::${maker[*]} did not quote request $buy on $name"; exit 1; }

@@ -72,8 +72,8 @@ OK
 which makes the expanded form of the same command:
 
 ```sh
-python python/websockets/watch.py \
-  --topic 'user_info:2b7f41ac-95d0-4e18-b3c6-8a1f0d572e34'
+python python/websockets/watch_channel.py --topic ticker \
+  --topic 'balances:2b7f41ac-95d0-4e18-b3c6-8a1f0d572e34'
 ```
 
 It prints both directions: the join frame it sends, marked `->`, then every
@@ -135,7 +135,6 @@ plain integers - the same wire format as `/api/v1`. See
 | `settlements:<user_id>` | private | your realised profit and loss |
 | `balances:<user_id>` | private | your balances |
 | `account:<user_id>` | private | the five private topics on one join |
-| `user_info:<user_id>` | private | account and profile changes |
 | `combo_quote:<user_id>` | private, `read_write` | combo requests to quote, as a maker |
 | `rfq:<user_id>` | private, `read_write` | your own combo requests, as a player |
 
@@ -432,20 +431,17 @@ session alive but arms no cancellation. If you rely on resting orders being
 pulled when your socket drops, use the per-type topics - for everything, not
 alongside `account:`. This is why `watch.py` joins the five rather than the one.
 
-## `user_info:<user_id>` - account and profile
+## `user_info:<user_id>` - not for API clients
 
-Emits `user_updated` on account status and profile changes. The payload
-is your account profile: name, address, date of birth, country, account flags
-such as `test_account`. Nothing about trading, and real personal data, so it is
-listed here for completeness rather than shown.
+This topic is reserved for STX's own apps. A socket signed with an API key is
+refused the join:
 
 ```json
-["9", "9", "user_info:<user_id>", "phx_join", {}]
+{"status": "error", "response": {"reason": "unauthorized"}}
 ```
 
-```sh
-python python/websockets/watch_channel.py --topic 'user_info:<user_id>'
-```
+The SDKs that still have a method for it mark it deprecated. Read your own
+account details with `GET /api/v1/me` instead.
 
 ## Combos: `combo_quote:<user_id>` and `rfq:<user_id>`
 
